@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d1c">
+<title>GA7 AI | Your Intelligent Assistant</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+<style>
+:root{
+ --bg:#080d1c;
+ --panel:#101a30;
+ --panel2:#14213d;
+ --blue:#397bff;
+ --cyan:#23d5ed;
+ --purple:#9164ff;
+ --text:#f4f7ff;
+ --muted:#8d9bb7;
+ --border:rgba(255,255,255,.09);
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:
+ radial-gradient(ellipse at 15% 5%,rgba(57,123,255,.16),transparent 35%),
+ radial-gradient(ellipse at 85% 90%,rgba(145,100,255,.13),transparent 35%),
+ var(--bg);
+ color:var(--text);
+ font-family:'Cairo',sans-serif;
+ min-height:100vh;
+}
+button,textarea{font-family:inherit}
+.app{display:flex;min-height:100vh}
+.sidebar{
+ width:270px;
+ background:rgba(10,17,34,.94);
+ border-left:1px solid var(--border);
+ padding:25px 18px;
+ display:flex;
+ flex-direction:column;
+}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:35px}
+.logo{
+ width:48px;height:48px;border-radius:16px;
+ display:grid;place-items:center;
+ font-size:23px;font-weight:900;
+ background:linear-gradient(135deg,var(--blue),var(--purple),var(--cyan));
+ box-shadow:0 0 28px rgba(57,123,255,.35);
+}
+.brand h2{font-size:21px;margin:0;font-weight:900;letter-spacing:1px}
+.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:2px}
+.new-chat{
+ width:100%;padding:13px;border-radius:13px;
+ border:1px solid rgba(70,135,255,.4);
+ color:white;background:linear-gradient(110deg,rgba(57,123,255,.2),rgba(145,100,255,.18));
+ cursor:pointer;font-weight:700;font-size:14px;
+}
+.new-chat:hover{background:rgba(57,123,255,.3)}
+.side-label{color:var(--muted);font-size:12px;margin:28px 8px 12px}
+.side-info{
+ background:var(--panel);border:1px solid var(--border);
+ border-radius:15px;padding:15px;font-size:12px;color:var(--muted);
+ line-height:2;
+}
+.side-info i{color:var(--cyan);margin-left:7px}
+.creator{
+ margin-top:auto;padding:17px 12px 5px;
+ border-top:1px solid var(--border);
+}
+.creator strong{font-size:13px;display:block}
+.creator span{font-size:11px;color:var(--muted)}
+.instagram{
+ display:inline-flex;align-items:center;gap:8px;
+ margin-top:12px;color:#e7c4ff;text-decoration:none;
+ font-size:12px;direction:ltr;
+}
+.instagram i{font-size:17px;color:#e879b8}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{
+ height:75px;padding:0 30px;
+ border-bottom:1px solid var(--border);
+ display:flex;align-items:center;justify-content:space-between;
+ background:rgba(8,13,28,.6);backdrop-filter:blur(15px);
+}
+.top-title{font-weight:800;font-size:15px}
+.status{color:#6be3b5;font-size:11px}
+.status i{font-size:8px;margin-left:6px}
+.menu-button{display:none;background:none;border:0;color:white;font-size:21px}
+.chat-area{
+ width:100%;max-width:950px;margin:auto;
+ padding:35px 28px 25px;flex:1;
+ display:flex;flex-direction:column;gap:22px;
+}
+.welcome{text-align:center;margin:auto 0 20px}
+.welcome-logo{
+ width:85px;height:85px;border-radius:28px;
+ margin:0 auto 18px;display:grid;place-items:center;
+ font-size:38px;font-weight:900;
+ background:linear-gradient(135deg,var(--blue),var(--purple),var(--cyan));
+ box-shadow:0 0 55px rgba(57,123,255,.3);
+}
+.welcome h1{font-size:34px;margin:0 0 7px;font-weight:900}
+.gradient{
+ background:linear-gradient(90deg,#54a0ff,#a18aff,#3ee1ed);
+ -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.welcome p{color:var(--muted);font-size:14px;margin:0}
+.features{
+ display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin-top:22px
+}
+.feature{
+ padding:8px 13px;border-radius:30px;
+ border:1px solid var(--border);background:rgba(255,255,255,.035);
+ font-size:11px;color:#cbd8f3;
+}
+.feature i{color:var(--cyan);margin-left:5px}
+.message{
+ display:flex;gap:12px;align-items:flex-start;
+ max-width:90%;animation:appear .25s ease;
+}
+.message.user{align-self:flex-start;flex-direction:row-reverse}
+.message.bot{align-self:flex-end}
+.avatar{
+ width:37px;height:37px;flex-shrink:0;border-radius:13px;
+ display:grid;place-items:center;font-size:14px;font-weight:900;
+ background:linear-gradient(135deg,var(--blue),var(--purple));
+}
+.user .avatar{background:#263755}
+.bubble{
+ padding:13px 17px;border:1px solid var(--border);
+ border-radius:17px;background:var(--panel);
+ line-height:1.9;font-size:14px;white-space:pre-wrap;
+ overflow-wrap:anywhere;
+}
+.user .bubble{background:linear-gradient(135deg,#173b78,#27356b);border-color:rgba(87,139,255,.25)}
+.bubble img{max-width:100%;max-height:240px;border-radius:12px;display:block;margin-top:8px}
+.sources{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.sources a{display:block;color:#79caff;font-size:12px;text-decoration:none;margin:5px 0}
+.sources a:hover{text-decoration:underline}
+.typing{color:var(--muted);font-size:13px;padding:12px}
+.composer-wrap{width:100%;max-width:950px;margin:0 auto;padding:0 28px 20px}
+.composer{
+ border:1px solid rgba(92,139,255,.3);
+ background:rgba(17,28,51,.94);
+ border-radius:23px;padding:14px 16px;
+ box-shadow:0 10px 45px rgba(0,0,0,.2),0 0 25px rgba(57,123,255,.06);
+}
+.composer textarea{
+ width:100%;resize:none;max-height:150px;min-height:42px;
+ background:transparent;border:0;outline:0;color:white;
+ font-size:14px;line-height:1.8;padding:5px;
+}
+.composer textarea::placeholder{color:#7889a8}
+.composer-bottom{display:flex;align-items:center;justify-content:space-between}
+.tools{display:flex;gap:9px;align-items:center}
+.tool-btn{
+ width:39px;height:39px;border-radius:12px;border:1px solid var(--border);
+ background:rgba(255,255,255,.05);color:#b9c8e5;cursor:pointer;
+}
+.tool-btn:hover{color:var(--cyan);border-color:var(--cyan)}
+.send-btn{
+ width:43px;height:43px;border:0;border-radius:14px;
+ color:white;background:linear-gradient(135deg,var(--blue),var(--purple));
+ cursor:pointer;font-size:16px;box-shadow:0 5px 20px rgba(57,123,255,.3);
+}
+.send-btn:disabled{opacity:.5;cursor:not-allowed}
+.hint{text-align:center;color:#64738f;font-size:10px;margin-top:10px}
+.image-preview{
+ display:none;position:relative;width:max-content;max-width:100%;
+ margin:8px 0 12px;padding:7px;border-radius:13px;
+ background:#1c2b48;border:1px solid var(--border);
+}
+.image-preview img{width:90px;height:75px;object-fit:cover;border-radius:9px;display:block}
+.remove-image{
+ position:absolute;top:-8px;left:-8px;width:23px;height:23px;
+ border:0;border-radius:50%;background:#ed5369;color:white;cursor:pointer;
+}
+.footer-mobile{display:none}
+@keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){
+ .sidebar{position:fixed;z-index:20;right:-290px;top:0;bottom:0;transition:.25s;width:270px}
+ .sidebar.open{right:0}
+ .menu-button{display:block}
+ .topbar{height:65px;padding:0 17px}
+ .chat-area{padding:25px 14px}
+ .welcome h1{font-size:28px}
+ .welcome-logo{width:72px;height:72px}
+ .message{max-width:96%}
+ .composer-wrap{padding:0 12px 14px}
+ .composer{border-radius:19px;padding:11px}
+ .hint{font-size:9px}
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<aside class="sidebar" id="sidebar">
+ <div class="brand">
+  <div class="logo">7</div>
+  <div><h2>GA7 AI</h2><small>INTELLIGENCE REDEFINED</small></div>
+ </div>
+
+ <button class="new-chat" onclick="newChat()">
+  <i class="fa-solid fa-plus"></i> محادثة جديدة
+ </button>
+
+ <div class="side-label">قدرات GA7 AI</div>
+ <div class="side-info">
+  <div><i class="fa-solid fa-brain"></i> ذاكرة المحادثات</div>
+  <div><i class="fa-solid fa-globe"></i> البحث عبر Google</div>
+  <div><i class="fa-solid fa-image"></i> فهم وتحليل الصور</div>
+  <div><i class="fa-solid fa-bolt"></i> مساعد ذكي متطور</div>
+ </div>
+
+ <div class="creator">
+  <strong>صناعة وتطوير</strong>
+  <strong>Abdelhadi Gouzaghar</strong>
+  <span>Founder & Developer</span>
+  <br>
+  <a class="instagram" href="https://www.instagram.com/vaalveerdee_88/" target="_blank" rel="noopener">
+   <i class="fa-brands fa-instagram"></i> @vaalveerdee_88
+  </a>
+ </div>
+</aside>
+
+<main class="main">
+ <header class="topbar">
+  <div style="display:flex;align-items:center;gap:14px">
+   <button class="menu-button" onclick="toggleMenu()"><i class="fa-solid fa-bars"></i></button>
+   <div class="top-title">GA7 AI <span class="gradient">●</span></div>
+  </div>
+  <div class="status"><i class="fa-solid fa-circle"></i> المساعد جاهز</div>
+ </header>
+
+ <section class="chat-area" id="chatArea">
+  <div class="welcome" id="welcome">
+   <div class="welcome-logo">7</div>
+   <h1>مرحبا بك في <span class="gradient">GA7 AI</span></h1>
+   <p>ذكاء اصطناعي بطموح كبير، صنعناه لنفكر ونتعلم ونكتشف.</p>
+   <div class="features">
+    <span class="feature"><i class="fa-solid fa-brain"></i> ذاكرة ذكية</span>
+    <span class="feature"><i class="fa-solid fa-globe"></i> بحث الإنترنت</span>
+    <span class="feature"><i class="fa-solid fa-eye"></i> تحليل الصور</span>
+   </div>
+  </div>
+ </section>
+
+ <div class="composer-wrap">
+  <form class="composer" id="chatForm">
+   <div class="image-preview" id="imagePreview">
+    <img id="previewImage" alt="الصورة المرفقة">
+    <button class="remove-image" type="button" onclick="removeImage()">
+     <i class="fa-solid fa-xmark"></i>
+    </button>
+   </div>
+
+   <textarea id="messageInput" rows="1" placeholder="اكتب رسالتك إلى GA7 AI..."></textarea>
+
+   <div class="composer-bottom">
+    <div class="tools">
+     <button type="button" class="tool-btn" title="إرفاق صورة" onclick="document.getElementById('imageInput').click()">
+      <i class="fa-regular fa-image"></i>
+     </button>
+     <span style="font-size:10px;color:var(--muted)">أرسل صورة أو اطرح سؤالك</span>
+    </div>
+    <button class="send-btn" id="sendBtn" type="submit" title="إرسال">
+     <i class="fa-solid fa-arrow-up"></i>
+    </button>
+   </div>
+   <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
+  </form>
+  <div class="hint">GA7 AI • Your ideas. Your intelligence. Your future.</div>
+ </div>
+</main>
+</div>
+
+<script>
+const chatArea=document.getElementById('chatArea');
+const form=document.getElementById('chatForm');
+const input=document.getElementById('messageInput');
+const imageInput=document.getElementById('imageInput');
+const imagePreview=document.getElementById('imagePreview');
+const previewImage=document.getElementById('previewImage');
+const sendBtn=document.getElementById('sendBtn');
+
+let selectedImage=null;
+let busy=false;
+
+function toggleMenu(){
+ document.getElementById('sidebar').classList.toggle('open');
+}
+
+function removeImage(){
+ selectedImage=null;
+ imageInput.value='';
+ imagePreview.style.display='none';
+ previewImage.src='';
+}
+
+imageInput.addEventListener('change',()=>{
+ const file=imageInput.files[0];
+ if(!file)return;
+
+ if(!['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type)){
+  alert('اختار صورة بصيغة JPG أو PNG أو WEBP أو HEIC');
+  imageInput.value='';
+  return;
+ }
+ if(file.size>8*1024*1024){
+  alert('الصورة خاصها تكون أقل من 8 ميغابايت');
+  imageInput.value='';
+  return;
+ }
+
+ const reader=new FileReader();
+ reader.onload=()=>{
+  selectedImage=reader.result;
+  previewImage.src=selectedImage;
+  imagePreview.style.display='block';
+ };
+ reader.readAsDataURL(file);
+});
+
+function addMessage(content,type,image=null,sources=[]){
+ const welcome=document.getElementById('welcome');
+ if(welcome)welcome.remove();
+
+ const wrap=document.createElement('div');
+ wrap.className='message '+type;
+
+ const avatar=document.createElement('div');
+ avatar.className='avatar';
+ avatar.textContent=type==='user'?'أ':'7';
+
+ const bubble=document.createElement('div');
+ bubble.className='bubble';
+ bubble.textContent=content || (image?'📷 صورة مرفقة':'');
+
+ if(image){
+  const img=document.createElement('img');
+  img.src=image;
+  img.alt='الصورة المرسلة';
+  bubble.appendChild(img);
+ }
+
+ if(sources.length){
+  const sourceBox=document.createElement('div');
+  sourceBox.className='sources';
+  const heading=document.createElement('div');
+  heading.textContent='المصادر:';
+  heading.style.color='#a9c9ff';
+  sourceBox.appendChild(heading);
+
+  sources.forEach(source=>{
+   if(!source.uri)return;
+   const link=document.createElement('a');
+   link.href=source.uri;
+   link.target='_blank';
+   link.rel='noopener';
+   link.textContent='↗ '+(source.title || source.uri);
+   sourceBox.appendChild(link);
+  });
+  bubble.appendChild(sourceBox);
+ }
+
+ wrap.appendChild(avatar);
+ wrap.appendChild(bubble);
+ chatArea.appendChild(wrap);
+ chatArea.scrollTop=chatArea.scrollHeight;
+ window.scrollTo(0,document.body.scrollHeight);
+}
+
+function showTyping(){
+ const el=document.createElement('div');
+ el.className='typing';
+ el.id='typing';
+ el.textContent='GA7 AI كايفكر...';
+ chatArea.appendChild(el);
+ chatArea.scrollTop=chatArea.scrollHeight;
+}
+function hideTyping(){
+ const el=document.getElementById('typing');
+ if(el)el.remove();
+}
+
+async function sendMessage(message,image){
+ if(busy)return;
+ busy=true;
+ sendBtn.disabled=true;
+
+ addMessage(message,'user',image);
+ showTyping();
+
+ try{
+  const response=await fetch('/chat',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({
+    message:message,
+    image:image
+   })
+  });
+
+  const data=await response.json();
+  hideTyping();
+
+  if(!response.ok){
+   throw new Error(data.error || data.reply || 'وقع خطأ في الاتصال');
+  }
+
+  addMessage(data.reply || 'ما توصلتش بجواب من الخادم.', 'bot',null,data.sources || []);
+
+ }catch(error){
+  hideTyping();
+  addMessage('سمح ليا، وقع مشكل: '+error.message,'bot');
+ }finally{
+  busy=false;
+  sendBtn.disabled=false;
+  removeImage();
+  input.focus();
+ }
+}
+
+form.addEventListener('submit',async(e)=>{
+ e.preventDefault();
+ const message=input.value.trim();
+
+ if(!message&&!selectedImage)return;
+
+ const image=selectedImage;
+ input.value='';
+ input.style.height='auto';
+ await sendMessage(message,image);
+});
+
+input.addEventListener('input',()=>{
+ input.style.height='auto';
+ input.style.height=Math.min(input.scrollHeight,150)+'px';
+});
+
+input.addEventListener('keydown',(e)=>{
+ if(e.key==='Enter'&&!e.shiftKey){
+  e.preventDefault();
+  form.requestSubmit();
+ }
+});
+
+function newChat(){
+ chatArea.innerHTML=`
+ <div class="welcome" id="welcome">
+  <div class="welcome-logo">7</div>
+  <h1>مرحبا بك في <span class="gradient">GA7 AI</span></h1>
+  <p>شنو بغيتي نكتاشفو اليوم؟</p>
+  <div class="features">
+   <span class="feature">🧠 ذاكرة ذكية</span>
+   <span class="feature">🌐 بحث الإنترنت</span>
+   <span class="feature">🖼️ تحليل الصور</span>
+  </div>
+ </div>`;
+ document.getElementById('sidebar').classList.remove('open');
+ input.focus();
+}
+</script>
+</body>
+</html>
