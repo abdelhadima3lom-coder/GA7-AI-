@@ -4,7 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#080d1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GA7 AI">
+<meta name="description" content="GA7 AI - Your Intelligent Assistant">
+
 <title>GA7 AI | Your Intelligent Assistant</title>
+
+<link rel="icon" href="/static/logo.jpeg?v=2" type="image/jpeg">
+<link rel="apple-touch-icon" href="/static/logo.jpeg?v=2">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -14,7 +21,6 @@
 :root{
  --bg:#080d1c;
  --panel:#101a30;
- --panel2:#14213d;
  --blue:#397bff;
  --cyan:#23d5ed;
  --purple:#9164ff;
@@ -45,26 +51,34 @@ button,textarea{font-family:inherit}
 }
 .brand{display:flex;align-items:center;gap:12px;margin-bottom:35px}
 .logo{
- width:48px;height:48px;border-radius:16px;
- display:grid;place-items:center;
- font-size:23px;font-weight:900;
+ width:48px;height:48px;
+ border-radius:16px;
+ overflow:hidden;
+ flex-shrink:0;
  background:linear-gradient(135deg,var(--blue),var(--purple),var(--cyan));
  box-shadow:0 0 28px rgba(57,123,255,.35);
+}
+.logo img,.welcome-logo img{
+ width:100%;
+ height:100%;
+ object-fit:cover;
+ display:block;
 }
 .brand h2{font-size:21px;margin:0;font-weight:900;letter-spacing:1px}
 .brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:2px}
 .new-chat{
  width:100%;padding:13px;border-radius:13px;
  border:1px solid rgba(70,135,255,.4);
- color:white;background:linear-gradient(110deg,rgba(57,123,255,.2),rgba(145,100,255,.18));
+ color:white;
+ background:linear-gradient(110deg,rgba(57,123,255,.2),rgba(145,100,255,.18));
  cursor:pointer;font-weight:700;font-size:14px;
 }
 .new-chat:hover{background:rgba(57,123,255,.3)}
 .side-label{color:var(--muted);font-size:12px;margin:28px 8px 12px}
 .side-info{
  background:var(--panel);border:1px solid var(--border);
- border-radius:15px;padding:15px;font-size:12px;color:var(--muted);
- line-height:2;
+ border-radius:15px;padding:15px;
+ font-size:12px;color:var(--muted);line-height:2;
 }
 .side-info i{color:var(--cyan);margin-left:7px}
 .creator{
@@ -98,8 +112,8 @@ button,textarea{font-family:inherit}
 .welcome{text-align:center;margin:auto 0 20px}
 .welcome-logo{
  width:85px;height:85px;border-radius:28px;
- margin:0 auto 18px;display:grid;place-items:center;
- font-size:38px;font-weight:900;
+ overflow:hidden;
+ margin:0 auto 18px;
  background:linear-gradient(135deg,var(--blue),var(--purple),var(--cyan));
  box-shadow:0 0 55px rgba(57,123,255,.3);
 }
@@ -126,10 +140,14 @@ button,textarea{font-family:inherit}
 .message.bot{align-self:flex-end}
 .avatar{
  width:37px;height:37px;flex-shrink:0;border-radius:13px;
- display:grid;place-items:center;font-size:14px;font-weight:900;
+ overflow:hidden;
  background:linear-gradient(135deg,var(--blue),var(--purple));
 }
-.user .avatar{background:#263755}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.user .avatar{
+ display:grid;place-items:center;
+ color:white;font-size:14px;font-weight:900;background:#263755;
+}
 .bubble{
  padding:13px 17px;border:1px solid var(--border);
  border-radius:17px;background:var(--panel);
@@ -168,7 +186,7 @@ button,textarea{font-family:inherit}
  cursor:pointer;font-size:16px;box-shadow:0 5px 20px rgba(57,123,255,.3);
 }
 .send-btn:disabled{opacity:.5;cursor:not-allowed}
-.hint{text-align:center;color:#64738f;font-size:10px;margin-top:10px}
+.hint{text-align:center;color:#64738f;font-size:11px;margin-top:10px}
 .image-preview{
  display:none;position:relative;width:max-content;max-width:100%;
  margin:8px 0 12px;padding:7px;border-radius:13px;
@@ -179,7 +197,6 @@ button,textarea{font-family:inherit}
  position:absolute;top:-8px;left:-8px;width:23px;height:23px;
  border:0;border-radius:50%;background:#ed5369;color:white;cursor:pointer;
 }
-.footer-mobile{display:none}
 @keyframes appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:760px){
  .sidebar{position:fixed;z-index:20;right:-290px;top:0;bottom:0;transition:.25s;width:270px}
@@ -202,8 +219,13 @@ button,textarea{font-family:inherit}
 
 <aside class="sidebar" id="sidebar">
  <div class="brand">
-  <div class="logo">7</div>
-  <div><h2>GA7 AI</h2><small>INTELLIGENCE REDEFINED</small></div>
+  <div class="logo">
+   <img src="/static/logo.jpeg?v=2" alt="GA7 AI">
+  </div>
+  <div>
+   <h2>GA7 AI</h2>
+   <small>INTELLIGENCE REDEFINED</small>
+  </div>
  </div>
 
  <button class="new-chat" onclick="newChat()">
@@ -219,7 +241,7 @@ button,textarea{font-family:inherit}
  </div>
 
  <div class="creator">
-  <strong>صناعة وتطوير</strong>
+  <strong>صانع ومطور GA7 AI</strong>
   <strong>Abdelhadi Gouzaghar</strong>
   <span>Founder & Developer</span>
   <br>
@@ -240,7 +262,9 @@ button,textarea{font-family:inherit}
 
  <section class="chat-area" id="chatArea">
   <div class="welcome" id="welcome">
-   <div class="welcome-logo">7</div>
+   <div class="welcome-logo">
+    <img src="/static/logo.jpeg?v=2" alt="GA7 AI">
+   </div>
    <h1>مرحبا بك في <span class="gradient">GA7 AI</span></h1>
    <p>ذكاء اصطناعي بطموح كبير، صنعناه لنفكر ونتعلم ونكتشف.</p>
    <div class="features">
@@ -275,7 +299,7 @@ button,textarea{font-family:inherit}
    </div>
    <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
   </form>
-  <div class="hint">GA7 AI • Your ideas. Your intelligence. Your future.</div>
+  <div class="hint">صانع ومطور GA7 AI • Abdelhadi Gouzaghar</div>
  </div>
 </main>
 </div>
@@ -336,7 +360,15 @@ function addMessage(content,type,image=null,sources=[]){
 
  const avatar=document.createElement('div');
  avatar.className='avatar';
- avatar.textContent=type==='user'?'أ':'7';
+
+ if(type==='user'){
+  avatar.textContent='أ';
+ }else{
+  const logo=document.createElement('img');
+  logo.src='/static/logo.jpeg?v=2';
+  logo.alt='GA7 AI';
+  avatar.appendChild(logo);
+ }
 
  const bubble=document.createElement('div');
  bubble.className='bubble';
@@ -363,7 +395,7 @@ function addMessage(content,type,image=null,sources=[]){
    link.href=source.uri;
    link.target='_blank';
    link.rel='noopener';
-   link.textContent='↗ '+(source.title || source.uri);
+   link.textContent='↗️ '+(source.title || source.uri);
    sourceBox.appendChild(link);
   });
   bubble.appendChild(sourceBox);
@@ -454,7 +486,9 @@ input.addEventListener('keydown',(e)=>{
 function newChat(){
  chatArea.innerHTML=`
  <div class="welcome" id="welcome">
-  <div class="welcome-logo">7</div>
+  <div class="welcome-logo">
+   <img src="/static/logo.jpeg?v=2" alt="GA7 AI">
+  </div>
   <h1>مرحبا بك في <span class="gradient">GA7 AI</span></h1>
   <p>شنو بغيتي نكتاشفو اليوم؟</p>
   <div class="features">
