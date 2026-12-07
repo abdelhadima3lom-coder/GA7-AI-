@@ -1,28 +1,29 @@
 import os
 import json
 import base64
+import urllib.request
+import urllib.error
 from pathlib import Path
+
 from flask import Flask, request, jsonify, send_from_directory
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
 
-# إعداد المسارات
+# ==============================
+# GA7 AI - إعداد التطبيق
+# ==============================
+
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 app = Flask(__name__, static_folder="static")
 
-# إعداد Gemini
-API_KEY = os.getenv("GEMINI_API_KEY")
-MODEL = "gemini-2.5-flash-lite"
+app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 
-if not API_KEY:
-    print("WARNING: GEMINI_API_KEY is missing")
+API_KEY = os.getenv("OPENROUTER_API_KEY")
+MODEL = "nvidia/nemotron-3.5-super-vl:free"
 
-client = genai.Client(api_key=API_KEY) if API_KEY else None
+API_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-# إعداد الذاكرة وسجل المحادثات
 HISTORY_FILE = BASE_DIR / "chat_history.json"
 MEMORY_FILE = BASE_DIR / "memory.json"
 
@@ -36,22 +37,42 @@ SYSTEM_PROMPT = """
 
 صانعك ومطورك هو Abdelhadi Gouzaghar.
 
-إذا سألك أي مستخدم عن صانعك أو مطورك،
+إذا سألك المستخدم عن صانعك أو مطورك،
 أجب بوضوح:
 صُنع وطُوّر GA7 AI بواسطة Abdelhadi Gouzaghar.
 
 لا تنسب تطويرك إلى أي شخص آخر.
 
-تحدث مع المستخدم باللغة التي يستعملها،
-وافهم العربية والدارجة المغربية والفرنسية والإنجليزية.
+تحدث باللغة التي يستعملها المستخدم.
+افهم العربية والدارجة المغربية والفرنسية والإنجليزية.
 
 كن مفيداً ودقيقاً وصريحاً.
-لا تخترع المعلومات ولا تدّعي أنك تتذكر شيئاً غير موجود في سجل المحادثات.
+لا تخترع المعلومات.
+لا تدّع تذكر شيء غير موجود في المحادثات أو الذاكرة.
 
-استعمل سجل المحادثات السابقة لفهم السياق ومواصلة النقاش.
+استعمل سجل المحادثات والذاكرة المحفوظة لفهم السياق.
+
+يمكنك تحليل الصور التي يرسلها المستخدم.
 """
 
-# تحميل سجل المحادثات
+# ==============================
+# الذاكرة المحفوظة
+# ==============================
+
+def load_saved_memory():
+    try:
+        if MEMORY_FILE.exists():
+            return MEMORY_FILE.read_text(encoding="utf-8")
+    except Exception as error:
+        print("MEMORY LOAD ERROR:", repr(error))
+
+    return ""
+
+
+# ==============================
+# سجل المحادثات
+# ==============================
+
 def load_history():
     if not HISTORY_FILE.exists():
         return []
@@ -67,10 +88,6 @@ def load_history():
         else:
             history = []
 
-        for item in history:
-            if item.get("role") == "assistant":
-                item["role"] = "model"
-
         return history[-MAX_MESSAGES:]
 
     except Exception as error:
@@ -78,7 +95,6 @@ def load_history():
         return []
 
 
-# حفظ سجل المحادثات
 def save_history(history):
     try:
         temp_file = HISTORY_FILE.with_suffix(".tmp")
@@ -97,53 +113,141 @@ def save_history(history):
         print("HISTORY SAVE ERROR:", repr(error))
 
 
-# تحويل السجل إلى محتوى Gemini
-def history_to_contents(history):
-    contents = []
+def history_to_messages(history):
+    messages = []
 
     for item in history[-MAX_MESSAGES:]:
         role = item.get("role", "user")
-        text = item.get("text", "")
+        content = item.get("text", "")
 
-        if role not in ("user", "model"):
+        if role in ("assistant", "model"):
+            role = "assistant"
+
+        if role not in ("user", "assistant"):
             continue
 
-        if text:
-            contents.append(
-                types.Content(
-                    role=role,
-                    parts=[types.Part.from_text(text=text)]
-                )
-            )
+        if content:
+            messages.append({
+                "role": role,
+                "content": content
+            })
 
-    return contents
+    return messages
 
 
-# قراءة الصورة المرسلة
+# ==============================
+# معالجة الصور
+# ==============================
+
 def decode_image(image_data):
-    if not image_data:
-        return None
+    if not isinstance(image_data, str) or not image_data:
+        raise ValueError("بيانات الصورة غير صالحة.")
+
+    mime_type = "image/jpeg"
+
+    if image_data.startswith("data:"):
+        try:
+            header, image_data = image_data.split(",", 1)
+            mime_type = header.split(";", 1)[0].replace("data:", "")
+        except ValueError:
+            raise ValueError("تعذر قراءة الصورة.")
+
+    allowed_types = (
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    )
+
+    if mime_type not in allowed_types:
+        raise ValueError("نوع الصورة غير مدعوم.")
 
     try:
-        if "," in image_data:
-            image_data = image_data.split(",", 1)[1]
-
         image_bytes = base64.b64decode(
             image_data,
             validate=True
         )
+    except Exception:
+        raise ValueError("بيانات الصورة غير صحيحة.")
 
-        if len(image_bytes) > MAX_IMAGE_SIZE:
-            raise ValueError("الصورة أكبر من الحجم المسموح به.")
+    if len(image_bytes) > MAX_IMAGE_SIZE:
+        raise ValueError("الصورة أكبر من الحجم المسموح.")
 
-        return image_bytes
+    encoded = base64.b64encode(image_bytes).decode("utf-8")
 
-    except Exception as error:
-        print("IMAGE ERROR:", repr(error))
-        raise ValueError("تعذر قراءة الصورة المرسلة.")
+    return f"data:{mime_type};base64,{encoded}"
 
 
+# ==============================
+# الاتصال بـ OpenRouter
+# ==============================
+
+def ask_openrouter(messages):
+
+    saved_memory = load_saved_memory()
+
+    system_message = SYSTEM_PROMPT
+
+    if saved_memory.strip():
+        system_message += (
+            "\n\nهذه هي الذاكرة المحفوظة:\n"
+            + saved_memory
+        )
+
+    payload = {
+        "model": MODEL,
+        "messages": [
+            {
+                "role": "system",
+                "content": system_message
+            }
+        ] + messages,
+        "temperature": 0.7,
+        "max_tokens": 2048
+    }
+
+    headers = {
+        "Authorization": f"Bearer {API_KEY}",
+        "Content-Type": "application/json"
+    }
+
+    body = json.dumps(payload).encode("utf-8")
+
+    req = urllib.request.Request(
+        API_URL,
+        data=body,
+        headers=headers,
+        method="POST"
+    )
+
+    with urllib.request.urlopen(req, timeout=120) as response:
+        result = json.loads(
+            response.read().decode("utf-8")
+        )
+
+    choices = result.get("choices", [])
+
+    if not choices:
+        raise ValueError("لم يصل أي رد من النموذج.")
+
+    answer = choices[0].get("message", {}).get("content", "")
+
+    if isinstance(answer, list):
+        answer = "".join(
+            part.get("text", "")
+            for part in answer
+            if isinstance(part, dict)
+        )
+
+    if not isinstance(answer, str) or not answer.strip():
+        raise ValueError("وصل رد فارغ من النموذج.")
+
+    return answer.strip()
+
+
+# ==============================
 # الصفحة الرئيسية
+# ==============================
+
 @app.route("/")
 def index():
     return send_from_directory(
@@ -152,29 +256,41 @@ def index():
     )
 
 
-# فحص حالة التطبيق
+# ==============================
+# فحص التطبيق
+# ==============================
+
 @app.route("/health")
 def health():
     return jsonify({
         "status": "ok",
         "app": "GA7 AI",
+        "provider": "OpenRouter",
         "model": MODEL
     })
 
 
+# ==============================
 # المحادثة
+# ==============================
+
 @app.route("/chat", methods=["POST"])
 def chat():
 
-    if client is None:
+    if not API_KEY:
         return jsonify({
-            "error": "مفتاح Gemini API غير موجود."
+            "error": "مفتاح OPENROUTER_API_KEY غير موجود."
         }), 500
 
     data = request.get_json(silent=True) or {}
 
-    message = data.get("message", "").strip()
+    message = data.get("message", "")
     image_data = data.get("image")
+
+    if not isinstance(message, str):
+        return jsonify({"error": "صيغة الرسالة غير صحيحة."}), 400
+
+    message = message.strip()
 
     if not message and not image_data:
         return jsonify({
@@ -183,67 +299,52 @@ def chat():
 
     try:
         history = load_history()
-
-        # تجهيز محتوى الطلب
-        current_parts = []
-
-        if message:
-            current_parts.append(
-                types.Part.from_text(text=message)
-            )
+        messages = history_to_messages(history)
 
         if image_data:
-            image_bytes = decode_image(image_data)
+            image_url = decode_image(image_data)
 
-            mime_type = "image/jpeg"
+            user_content = []
 
-            if image_data.startswith("data:image/png"):
-                mime_type = "image/png"
-            elif image_data.startswith("data:image/webp"):
-                mime_type = "image/webp"
+            if message:
+                user_content.append({
+                    "type": "text",
+                    "text": message
+                })
 
-            current_parts.append(
-                types.Part.from_bytes(
-                    data=image_bytes,
-                    mime_type=mime_type
-                )
+            user_content.append({
+                "type": "image_url",
+                "image_url": {
+                    "url": image_url
+                }
+            })
+
+        else:
+            user_content = message
+
+        messages.append({
+            "role": "user",
+            "content": user_content
+        })
+
+        answer = ask_openrouter(messages)
+
+        saved_message = message
+
+        if image_data:
+            saved_message = (
+                saved_message + " [صورة مرسلة]"
+                if saved_message
+                else "[صورة مرسلة]"
             )
 
-        contents = history_to_contents(history)
-
-        contents.append(
-            types.Content(
-                role="user",
-                parts=current_parts
-            )
-        )
-
-        # إرسال الطلب إلى Gemini
-        response = client.models.generate_content(
-            model=MODEL,
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                temperature=0.7,
-                max_output_tokens=2048
-            )
-        )
-
-        answer = response.text
-
-        if not answer:
-            return jsonify({
-                "error": "لم يصلني رد من Gemini. حاول مرة أخرى."
-            }), 502
-
-        # حفظ المحادثة
         history.append({
             "role": "user",
-            "text": message if message else "[صورة مرسلة]"
+            "text": saved_message
         })
 
         history.append({
-            "role": "model",
+            "role": "assistant",
             "text": answer
         })
 
@@ -255,25 +356,58 @@ def chat():
             "sources": []
         })
 
-    except Exception as error:
-        print("GA7 ERROR:", repr(error))
+    except urllib.error.HTTPError as error:
 
-        error_text = str(error).lower()
+        error_body = error.read().decode(
+            "utf-8",
+            errors="replace"
+        )
 
-        if "429" in error_text or "resource_exhausted" in error_text:
+        print(
+            "OPENROUTER HTTP ERROR:",
+            error.code,
+            error_body
+        )
+
+        if error.code == 401:
             return jsonify({
-                "error": "تم بلوغ حصة استعمال Gemini API. حاول لاحقاً أو تحقق من حدود الحصة."
-            }), 429
-
-        if "api_key" in error_text or "unauthorized" in error_text:
-            return jsonify({
-                "error": "تحقق من صحة GEMINI_API_KEY."
+                "error": "مفتاح OpenRouter غير صحيح."
             }), 401
 
+        if error.code == 402:
+            return jsonify({
+                "error": "تحقق من حالة الحساب والموديل المجاني."
+            }), 402
+
+        if error.code == 429:
+            return jsonify({
+                "error": "تم بلوغ حد الطلبات المجانية. حاول لاحقاً."
+            }), 429
+
         return jsonify({
-            "error": "وقع خطأ أثناء معالجة طلبك. حاول مرة أخرى."
+            "error": "خطأ من OpenRouter. راجع Logs."
+        }), 502
+
+    except urllib.error.URLError as error:
+
+        print("CONNECTION ERROR:", repr(error))
+
+        return jsonify({
+            "error": "تعذر الاتصال بخدمة الذكاء الاصطناعي."
+        }), 502
+
+    except Exception as error:
+
+        print("GA7 ERROR:", repr(error))
+
+        return jsonify({
+            "error": "وقع خطأ أثناء معالجة الطلب."
         }), 500
 
+
+# ==============================
+# تشغيل التطبيق
+# ==============================
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
