@@ -16,13 +16,11 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 app = Flask(__name__, static_folder="static")
-
 app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 
-API_KEY = os.getenv("OPENROUTER_API_KEY")
-MODEL = "nvidia/nemotron-3.5-super-vl:free"
-
-API_URL = "https://openrouter.ai/api/v1/chat/completions"
+API_KEY = os.getenv("NVIDIA_API_KEY")
+MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 
 HISTORY_FILE = BASE_DIR / "chat_history.json"
 MEMORY_FILE = BASE_DIR / "memory.json"
@@ -37,8 +35,7 @@ SYSTEM_PROMPT = """
 
 صانعك ومطورك هو Abdelhadi Gouzaghar.
 
-إذا سألك المستخدم عن صانعك أو مطورك،
-أجب بوضوح:
+إذا سألك المستخدم عن صانعك أو مطورك، أجب بوضوح:
 صُنع وطُوّر GA7 AI بواسطة Abdelhadi Gouzaghar.
 
 لا تنسب تطويرك إلى أي شخص آخر.
@@ -51,7 +48,6 @@ SYSTEM_PROMPT = """
 لا تدّع تذكر شيء غير موجود في المحادثات أو الذاكرة.
 
 استعمل سجل المحادثات والذاكرة المحفوظة لفهم السياق.
-
 يمكنك تحليل الصور التي يرسلها المستخدم.
 """
 
@@ -178,10 +174,10 @@ def decode_image(image_data):
 
 
 # ==============================
-# الاتصال بـ OpenRouter
+# الاتصال بـ NVIDIA
 # ==============================
 
-def ask_openrouter(messages):
+def ask_nvidia(messages):
 
     saved_memory = load_saved_memory()
 
@@ -202,12 +198,15 @@ def ask_openrouter(messages):
             }
         ] + messages,
         "temperature": 0.7,
-        "max_tokens": 2048
+        "max_tokens": 4096,
+        "reasoning_effort": "low",
+        "stream": False
     }
 
     headers = {
         "Authorization": f"Bearer {API_KEY}",
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "Accept": "application/json"
     }
 
     body = json.dumps(payload).encode("utf-8")
@@ -227,7 +226,7 @@ def ask_openrouter(messages):
     choices = result.get("choices", [])
 
     if not choices:
-        raise ValueError("لم يصل أي رد من النموذج.")
+        raise ValueError("لم يصل أي رد من NVIDIA.")
 
     answer = choices[0].get("message", {}).get("content", "")
 
@@ -265,7 +264,7 @@ def health():
     return jsonify({
         "status": "ok",
         "app": "GA7 AI",
-        "provider": "OpenRouter",
+        "provider": "NVIDIA",
         "model": MODEL
     })
 
@@ -279,7 +278,7 @@ def chat():
 
     if not API_KEY:
         return jsonify({
-            "error": "مفتاح OPENROUTER_API_KEY غير موجود."
+            "error": "مفتاح NVIDIA_API_KEY غير موجود."
         }), 500
 
     data = request.get_json(silent=True) or {}
@@ -327,7 +326,7 @@ def chat():
             "content": user_content
         })
 
-        answer = ask_openrouter(messages)
+        answer = ask_nvidia(messages)
 
         saved_message = message
 
@@ -364,28 +363,28 @@ def chat():
         )
 
         print(
-            "OPENROUTER HTTP ERROR:",
+            "NVIDIA HTTP ERROR:",
             error.code,
             error_body
         )
 
         if error.code == 401:
             return jsonify({
-                "error": "مفتاح OpenRouter غير صحيح."
+                "error": "مفتاح NVIDIA غير صحيح."
             }), 401
 
-        if error.code == 402:
+        if error.code == 403:
             return jsonify({
-                "error": "تحقق من حالة الحساب والموديل المجاني."
-            }), 402
+                "error": "NVIDIA رفضت الوصول. تحقق من صلاحية المفتاح."
+            }), 403
 
         if error.code == 429:
             return jsonify({
-                "error": "تم بلوغ حد الطلبات المجانية. حاول لاحقاً."
+                "error": "تم بلوغ حد الطلبات. حاول لاحقاً."
             }), 429
 
         return jsonify({
-            "error": "خطأ من OpenRouter. راجع Logs."
+            "error": "خطأ من NVIDIA. راجع Logs."
         }), 502
 
     except urllib.error.URLError as error:
@@ -393,7 +392,7 @@ def chat():
         print("CONNECTION ERROR:", repr(error))
 
         return jsonify({
-            "error": "تعذر الاتصال بخدمة الذكاء الاصطناعي."
+            "error": "تعذر الاتصال بخدمة NVIDIA."
         }), 502
 
     except Exception as error:
