@@ -2,6 +2,7 @@ import os
 import json
 import base64
 import re
+from pathlib import Path
 from threading import Lock
 
 from flask import Flask, request, jsonify, send_from_directory
@@ -12,17 +13,23 @@ from google.genai import types
 load_dotenv()
 
 app = Flask(__name__, static_folder="static")
+app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 
 API_KEY = os.getenv("GEMINI_API_KEY")
+
 if not API_KEY:
-    raise ValueError("GEMINI_API_KEY غير موجود في ملف .env")
+    raise RuntimeError(
+        "GEMINI_API_KEY غير موجود. أضفه في Environment Variables."
+    )
 
 client = genai.Client(api_key=API_KEY)
 
-# خليه نفس الموديل اللي كان خدام عندك
 MODEL = "gemini-3.5-flash-lite"
 
-HISTORY_FILE = "chat_history.json"
+HISTORY_FILE = Path(
+    os.getenv("CHAT_HISTORY_FILE", "chat_history.json")
+)
+
 MAX_MESSAGES = 40
 MAX_IMAGE_SIZE = 8 * 1024 * 1024
 
@@ -32,6 +39,7 @@ SYSTEM_PROMPT = """
 أنت GA7 AI، مساعد ذكي شخصي ومتعدد المهام.
 اسمك GA7 AI.
 صانعك ومطورك هو Abdelhadi Gouzaghar.
+
 تفهم العربية والدارجة المغربية والفرنسية والإنجليزية.
 أجب بلغة المستخدم وبأسلوب واضح وودود.
 
@@ -48,12 +56,13 @@ SYSTEM_PROMPT = """
 لا تدّع تذكر شيء غير موجود في سجل المحادثات.
 """
 
+
 def load_history():
-    if not os.path.exists(HISTORY_FILE):
+    if not HISTORY_FILE.exists():
         return []
 
     try:
-        with open(HISTORY_FILE, "r", encoding="utf-8") as file:
+        with HISTORY_FILE.open("r", encoding="utf-8") as file:
             data = json.load(file)
 
         if isinstance(data, dict):
@@ -81,8 +90,10 @@ def load_history():
 
             if isinstance(parts, list):
                 for part in parts:
-                    if isinstance(part, dict) and isinstance(part.get("text"), str):
-                        texts.append(part["text"])
+                    if isinstance(part, dict):
+                        value = part.get("text")
+                        if isinstance(value, str):
+                            texts.append(value)
 
             if not texts and isinstance(item.get("content"), str):
                 texts.append(item["content"])
@@ -101,9 +112,13 @@ def load_history():
 
 
 def save_history(history):
-    temporary_file = HISTORY_FILE + ".tmp"
+    HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(temporary_file, "w", encoding="utf-8") as file:
+    temporary_file = HISTORY_FILE.with_name(
+        HISTORY_FILE.name + ".tmp"
+    )
+
+    with temporary_file.open("w", encoding="utf-8") as file:
         json.dump(
             history[-MAX_MESSAGES:],
             file,
@@ -122,15 +137,19 @@ def history_to_contents(history):
         text_parts = []
 
         for part in item.get("parts", []):
-            if isinstance(part, dict) and isinstance(part.get("text"), str):
-                text_parts.append(part["text"])
+            if isinstance(part, dict):
+                value = part.get("text")
+                if isinstance(value, str):
+                    text_parts.append(value)
 
         if role in ("user", "model") and text_parts:
             contents.append(
                 types.Content(
                     role=role,
                     parts=[
-                        types.Part.from_text(text="\n".join(text_parts))
+                        types.Part.from_text(
+                            text="\n".join(text_parts)
+                        )
                     ]
                 )
             )
@@ -143,7 +162,7 @@ def decode_image(image_data):
         return None
 
     if not isinstance(image_data, str):
-        raise ValueError("بيانات الصورة غير صالحة")
+        raise ValueError("بيانات الصورة غير صالحة.")
 
     match = re.match(
         r"^data:(image/(?:jpeg|png|webp|heic|heif));base64,(.+)$",
@@ -152,7 +171,9 @@ def decode_image(image_data):
     )
 
     if not match:
-        raise ValueError("نوع الصورة غير مدعوم. استعمل JPG أو PNG أو WEBP.")
+        raise ValueError(
+            "نوع الصورة غير مدعوم. استعمل JPG أو PNG أو WEBP."
+        )
 
     mime_type = match.group(1)
     encoded = match.group(2)
@@ -160,13 +181,15 @@ def decode_image(image_data):
     try:
         image_bytes = base64.b64decode(encoded, validate=True)
     except Exception:
-        raise ValueError("تعذر قراءة الصورة")
+        raise ValueError("تعذر قراءة الصورة.")
 
     if not image_bytes:
-        raise ValueError("الصورة فارغة")
+        raise ValueError("الصورة فارغة.")
 
     if len(image_bytes) > MAX_IMAGE_SIZE:
-        raise ValueError("الصورة كبيرة بزاف. الحد الأقصى هو 8 ميغابايت.")
+        raise ValueError(
+            "الصورة كبيرة بزاف. الحد الأقصى هو 8 ميغابايت."
+        )
 
     return mime_type, image_bytes
 
@@ -177,7 +200,11 @@ def get_sources(response):
 
     try:
         for candidate in response.candidates or []:
-            metadata = getattr(candidate, "grounding_metadata", None)
+            metadata = getattr(
+                candidate,
+                "grounding_metadata",
+                None
+            )
 
             if not metadata:
                 continue
@@ -188,16 +215,20 @@ def get_sources(response):
                 if not web_source:
                     continue
 
-                url = getattr(web_source, "uri", None)
+                uri = getattr(web_source, "uri", None)
                 title = getattr(web_source, "title", None)
 
-                if url and url.startswith(("https://", "http://")):
-                    if url not in seen:
-                        seen.add(url)
-                        sources.append({
-                            "title": title or "مصدر من الإنترنت",
-                            "url": url
-                        })
+                if (
+                    uri
+                    and uri.startswith(("https://", "http://"))
+                    and uri not in seen
+                ):
+                    seen.add(uri)
+
+                    sources.append({
+                        "title": title or "مصدر من الإنترنت",
+                        "uri": uri
+                    })
 
     except Exception as error:
         print("SOURCE ERROR:", repr(error))
@@ -210,6 +241,14 @@ def home():
     return send_from_directory("static", "index.html")
 
 
+@app.route("/health")
+def health():
+    return jsonify({
+        "status": "ok",
+        "app": "GA7 AI"
+    })
+
+
 @app.route("/chat", methods=["POST"])
 def chat_route():
     data = request.get_json(silent=True) or {}
@@ -218,24 +257,29 @@ def chat_route():
     image_data = data.get("image")
 
     if not isinstance(message, str):
-        return jsonify({"error": "الرسالة غير صالحة"}), 400
+        return jsonify({"error": "الرسالة غير صالحة."}), 400
 
     message = message.strip()
 
     if not message and not image_data:
-        return jsonify({"error": "اكتب رسالة أو أرسل صورة"}), 400
+        return jsonify({
+            "error": "اكتب رسالة أو أرسل صورة."
+        }), 400
 
     try:
         image = decode_image(image_data) if image_data else None
 
         with history_lock:
             history = load_history()
-
             contents = history_to_contents(history)
 
             current_parts = [
                 types.Part.from_text(
-                    text=message if message else "حلل هذه الصورة واشرح محتواها."
+                    text=(
+                        message
+                        if message
+                        else "حلل هذه الصورة واشرح محتواها."
+                    )
                 )
             ]
 
@@ -261,7 +305,6 @@ def chat_route():
                 contents=contents,
                 config=types.GenerateContentConfig(
                     system_instruction=SYSTEM_PROMPT,
-                    temperature=0.7,
                     tools=[
                         types.Tool(
                             google_search=types.GoogleSearch()
@@ -270,7 +313,10 @@ def chat_route():
                 )
             )
 
-            reply = response.text or "سمح ليا، ما قدرتش نولد جواب."
+            reply = (
+                response.text
+                or "سمح ليا، ما قدرتش نولد جواب."
+            )
 
             saved_user_message = message
 
@@ -291,7 +337,6 @@ def chat_route():
             ]
 
             save_history(new_history)
-
             sources = get_sources(response)
 
         return jsonify({
@@ -314,21 +359,20 @@ def chat_route():
 
         if "404" in error_text or "NOT_FOUND" in error_text:
             return jsonify({
-                "error": "الموديل غير متاح لهذا الطلب. راجع اسم الموديل في web_app.py."
+                "error": "الموديل غير متاح لهذا الطلب. راجع إعدادات Gemini."
             }), 500
 
         return jsonify({
-            "error": "وقع مشكل في الاتصال بالذكاء الاصطناعي. راجع Terminal."
+            "error": "وقع مشكل في الاتصال بالذكاء الاصطناعي. راجع سجلات الخادم."
         }), 500
 
 
 if __name__ == "__main__":
-    print("================================")
-    print("       GA7 AI IS STARTING")
-    print("================================")
+    port = int(os.environ.get("PORT", 5000))
+
     app.run(
-        host="127.0.0.1",
-        port=5000,
+        host="0.0.0.0",
+        port=port,
         debug=False,
         threaded=True
     )
