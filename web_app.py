@@ -10,7 +10,8 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
 app = Flask(__name__, static_folder="static")
 app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
@@ -27,7 +28,10 @@ client = genai.Client(api_key=API_KEY)
 MODEL = "gemini-3.5-flash-lite"
 
 HISTORY_FILE = Path(
-    os.getenv("CHAT_HISTORY_FILE", "chat_history.json")
+    os.getenv(
+        "CHAT_HISTORY_FILE",
+        str(BASE_DIR / "chat_history.json")
+    )
 )
 
 MAX_MESSAGES = 40
@@ -43,17 +47,15 @@ SYSTEM_PROMPT = """
 تفهم العربية والدارجة المغربية والفرنسية والإنجليزية.
 أجب بلغة المستخدم وبأسلوب واضح وودود.
 
-لديك إمكانية البحث عبر Google Search.
-استعمل البحث عندما يحتاج السؤال معلومات حديثة
-أو أخباراً أو معلومات من الإنترنت.
-لا تخترع المصادر ولا تدّع أنك بحثت إذا لم تبحث.
-
 يمكنك تحليل الصور وفهم محتواها وقراءة النصوص الموجودة فيها.
 إذا أرسل المستخدم صورة، حللها وأجب عن سؤاله حولها.
 إذا كان النص داخل الصورة غير واضح، وضح ذلك.
 
 استعمل سجل المحادثات السابقة لفهم السياق.
 لا تدّع تذكر شيء غير موجود في سجل المحادثات.
+
+لا تدّع أنك تبحث في الإنترنت.
+إذا احتاج السؤال معلومات حديثة، وضح أنك لا تملك البحث المباشر حالياً.
 """
 
 
@@ -172,7 +174,7 @@ def decode_image(image_data):
 
     if not match:
         raise ValueError(
-            "نوع الصورة غير مدعوم. استعمل JPG أو PNG أو WEBP."
+            "نوع الصورة غير مدعوم. استعمل JPG أو PNG أو WEBP أو HEIC."
         )
 
     mime_type = match.group(1)
@@ -194,51 +196,12 @@ def decode_image(image_data):
     return mime_type, image_bytes
 
 
-def get_sources(response):
-    sources = []
-    seen = set()
-
-    try:
-        for candidate in response.candidates or []:
-            metadata = getattr(
-                candidate,
-                "grounding_metadata",
-                None
-            )
-
-            if not metadata:
-                continue
-
-            for chunk in metadata.grounding_chunks or []:
-                web_source = getattr(chunk, "web", None)
-
-                if not web_source:
-                    continue
-
-                uri = getattr(web_source, "uri", None)
-                title = getattr(web_source, "title", None)
-
-                if (
-                    uri
-                    and uri.startswith(("https://", "http://"))
-                    and uri not in seen
-                ):
-                    seen.add(uri)
-
-                    sources.append({
-                        "title": title or "مصدر من الإنترنت",
-                        "uri": uri
-                    })
-
-    except Exception as error:
-        print("SOURCE ERROR:", repr(error))
-
-    return sources[:8]
-
-
 @app.route("/")
 def home():
-    return send_from_directory("static", "index.html")
+    return send_from_directory(
+        str(BASE_DIR / "static"),
+        "index.html"
+    )
 
 
 @app.route("/health")
@@ -304,12 +267,7 @@ def chat_route():
                 model=MODEL,
                 contents=contents,
                 config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT,
-                    tools=[
-                        types.Tool(
-                            google_search=types.GoogleSearch()
-                        )
-                    ]
+                    system_instruction=SYSTEM_PROMPT
                 )
             )
 
@@ -337,11 +295,10 @@ def chat_route():
             ]
 
             save_history(new_history)
-            sources = get_sources(response)
 
         return jsonify({
             "reply": reply,
-            "sources": sources
+            "sources": []
         })
 
     except ValueError as error:
@@ -354,7 +311,7 @@ def chat_route():
 
         if "429" in error_text or "RESOURCE_EXHAUSTED" in error_text:
             return jsonify({
-                "error": "وصلنا لحد الاستعمال المسموح به من Gemini. حاول لاحقاً."
+                "error": "Gemini رفض الطلب بسبب حدود الاستعمال أو الحصة. راجع Rate Limits."
             }), 429
 
         if "404" in error_text or "NOT_FOUND" in error_text:
@@ -365,6 +322,13 @@ def chat_route():
         return jsonify({
             "error": "وقع مشكل في الاتصال بالذكاء الاصطناعي. راجع سجلات الخادم."
         }), 500
+
+
+@app.errorhandler(413)
+def file_too_large(error):
+    return jsonify({
+        "error": "الملف كبير بزاف. الحد الأقصى هو 12 ميغابايت."
+    }), 413
 
 
 if __name__ == "__main__":
